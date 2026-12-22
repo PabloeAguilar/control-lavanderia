@@ -26,17 +26,17 @@ else
                 <h2>Seleccionado: @selectedLocation.Name</h2>
                 <p>@selectedLocation.Description</p> *@
                 <RadzenDatePicker @bind-Value="searchDate" ShowButton="false"
-                                  Change="@(async args => await LoadMovementsByDate())" />
+                                  Change="@(async args => LoadMovementsByDate())" />
                 <RadzenButton Text="Registrar movimiento" Click="@InsertRow" Disabled="@(newOrderMovement != null)" />
             </RadzenStack>
         </RadzenColumn>
     </RadzenRow>
-    <RadzenTabs Change="OnLocationSelected" Overflow="TabsOverflow.Wrap">
+    <RadzenTabs @ref="tabs" Change="OnLocationSelected" Overflow="TabsOverflow.Wrap">
         <Tabs>
             @foreach (var location in locations)
             {
                 <RadzenTabsItem Text="@location.Name">
-                    <RadzenDataGrid EmptyText="No hay registros para mostrar" TItem="OrderMovement" Data="@orderMovements"
+                    <RadzenDataGrid EmptyText="No hay registros para mostrar" TItem="OrderMovement" Data="@MovementsById(location.Id)"
                                     @ref="orderMovementGrid" RowUpdate="@OnUpdateRow" Responsive="true" RowCreate="@OnCreateRow"
                                     EditMode="DataGridEditMode.Single">
                         <Columns>
@@ -108,21 +108,29 @@ else
     private List<Order> availableOrders = new List<Order>();
     private List<Location> locations = new List<Location>();
     private List<OrderMovement> orderMovements = new List<OrderMovement>();
-    private DateOnly searchDate = DateOnly.FromDateTime(DateTimeOffset.Now.Date);
+    private DateOnly searchDate = DateOnly.FromDateTime(DateTimeOffset.Now.ToOffset(TimeSpan.FromHours(-6)).Date);
 
-    List<OrderMovement> MovementsByIndex(int index) => orderMovements.Where(m => m.LocationId == index).ToList();
+    RadzenTabs? tabs; 
+
+    List<OrderMovement> MovementsById(int LocationId) => orderMovements.Where(m => m.LocationId == LocationId).ToList();
 
     protected override async Task OnInitializedAsync()
     {
         await LoadLocationsAsync();
         await LoadAvailableOrdersAsync();
-        await LoadMovementsByDate();
 
     }
 
-    private async Task<List<OrderMovement>> LoadMovementsByDate()
+    private async void LoadMovementsByDate()
     {
-        return await ControlPointService.GetMovementsByDate(searchDate.ToDateTime(TimeOnly.MinValue));
+        orderMovements = await ControlPointService.GetMovementsByDate(searchDate.ToDateTime(TimeOnly.MinValue));
+        if (selectedLocation != null)
+        {
+            if (tabs != null)
+            {
+                tabs.Reload();
+            }
+        }
     }
 
     private async Task LoadLocationsAsync()
@@ -131,7 +139,7 @@ else
         if (locations.Count > 0)
         {
             selectedLocation = locations[0];
-            await LoadMovementsByDate();
+            LoadMovementsByDate();
         }
     }
 
@@ -180,7 +188,7 @@ else
             return;
         }
 
-        newOrderMovement = new OrderMovement(defaultOrder.Id, selectedLocation.Id, DateTimeOffset.Now, 1);
+        newOrderMovement = new OrderMovement(defaultOrder.Id, selectedLocation.Id, DateTimeOffset.Now.ToOffset(TimeSpan.FromHours(-6)), 1);
         await orderMovementGrid!.InsertRow(newOrderMovement);
         orderMovements.Insert(0, newOrderMovement);
         await orderMovementGrid.Reload();
@@ -199,7 +207,7 @@ else
             notificationService.Notify(NotificationSeverity.Warning, "Movimiento no encontrado");
             return;
         }
-        await LoadMovementsByDate();
+        LoadMovementsByDate();
     }
 
     async Task OnCreateRow(OrderMovement orderMovement)
@@ -208,10 +216,10 @@ else
         {
             return;
         }
-        searchDate = DateOnly.FromDateTime(DateTimeOffset.Now.Date);
+        searchDate = DateOnly.FromDateTime(DateTimeOffset.Now.ToOffset(TimeSpan.FromHours(-6)).Date);
         await ControlPointService.CreateMovement(orderMovement, selectedLocation.Id);
         newOrderMovement = null;
-        await LoadMovementsByDate();
+        LoadMovementsByDate();
     }
 
     async Task DeleteMovement(OrderMovement orderMovement)

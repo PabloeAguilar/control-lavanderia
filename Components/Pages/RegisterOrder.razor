@@ -382,7 +382,7 @@ orderDetailInfo.Quantity));
         clientName = string.Empty;
         selectedClientItem = null;
         comments = string.Empty;
-        receivedDate = DateTimeOffset.Now;
+        receivedDate = DateTimeOffset.Now.ToOffset(TimeSpan.FromHours(-6));
         paymentDetailsDTO = new PaymentDetailsDTO();
         isOrderRegistered = false;
         registeredOrder = null;
